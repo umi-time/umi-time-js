@@ -1,6 +1,6 @@
 # Umi‑Time JavaScript Library
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24184935.svg)](https://doi.org/10.5281/zenodo.24184935)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24814019.svg)](https://doi.org/10.5281/zenodo.24814019)
 [![npm version](https://img.shields.io/npm/v/umi-time.svg)](https://npmjs.com/package/umi-time)
 [![JSR](https://jsr.io/badges/@umi-time/umi-time)](https://jsr.io/@umi-time/umi-time)
 [![JSR Score](https://jsr.io/badges/@umi-time/umi-time/score)](https://jsr.io/@umi-time/umi-time)
