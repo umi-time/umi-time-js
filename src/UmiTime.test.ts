@@ -106,6 +106,50 @@ describe("UmiTime (strict spec)", () => {
   });
 
   // ---------------------------------------------------------------------------
+  // Fractional second formatting (SSS, SS, S)
+  // ---------------------------------------------------------------------------
+
+  test("trims trailing zeros after truncating milliseconds for SS and S", () => {
+    // .002Z -> raw ".002"
+    const t002 = new UmiTime(new Date("2026-11-01T09:34:56.002Z"));
+    expect(t002.format("uuu:sssSSS")).toBe("143:176.002");
+    expect(t002.format("uuu:sssSS")).toBe("143:176");
+    expect(t002.format("uuu:sssS")).toBe("143:176");
+
+    // .402Z -> raw ".402"
+    const t402 = new UmiTime(new Date("2026-01-01T05:28:41.402Z"));
+    expect(t402.format("yyyy-MM-ddUuuu:sssSSS")).toBe("2026-01-01U082:041.402");
+    expect(t402.format("yyyy-MM-ddUuuu:sssSS")).toBe("2026-01-01U082:041.4");
+    expect(t402.format("yyyy-MM-ddUuuu:sssS")).toBe("2026-01-01U082:041.4");
+
+    // .020Z -> raw ".020"
+    const t020 = new UmiTime(new Date("2026-11-01T09:34:56.020Z"));
+    expect(t020.format("uuu:sssSSS")).toBe("143:176.02");
+    expect(t020.format("uuu:sssSS")).toBe("143:176.02");
+    expect(t020.format("uuu:sssS")).toBe("143:176");
+
+    // 0 ms and 900 ms
+    const t000 = new UmiTime(new Date("2026-11-01T09:34:56.000Z"));
+    expect(t000.format("uuu:sssSSS")).toBe("143:176");
+    expect(t000.format("uuu:sssSS")).toBe("143:176");
+    expect(t000.format("uuu:sssS")).toBe("143:176");
+
+    const t900 = new UmiTime(new Date("2026-11-01T09:34:56.900Z"));
+    expect(t900.format("uuu:sssSSS")).toBe("143:176.9");
+    expect(t900.format("uuu:sssSS")).toBe("143:176.9");
+    expect(t900.format("uuu:sssS")).toBe("143:176.9");
+  });
+
+  test("preserves SS and S output across parse and format round-trips", () => {
+    const t = new UmiTime(new Date("2026-01-01T05:28:41.402Z"));
+    const formatted = t.format("yyyy-MM-ddUuuu:sssSS");
+    expect(formatted).toBe("2026-01-01U082:041.4");
+    expect(UmiTime.parse(formatted).format("yyyy-MM-ddUuuu:sssSS")).toBe(
+      formatted,
+    );
+  });
+
+  // ---------------------------------------------------------------------------
   // Parsing (canonical formats)
   // ---------------------------------------------------------------------------
 
