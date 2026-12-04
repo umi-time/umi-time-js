@@ -28,8 +28,8 @@ keywords:
 license: MIT
 repository-code: "https://github.com/umi-time/umi-time-js"
 url: "https://umitime.com"
-version: "1.0.0"
-date-released: "2026-11-01"
+version: "1.0.1"
+date-released: "2026-12-03"
 references:
   - type: standard
     title: "Umi-Time Specification"
