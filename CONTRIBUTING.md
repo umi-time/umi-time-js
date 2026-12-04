@@ -1,4 +1,4 @@
-# Contributing to umi‑time‑js
+# Contributing to umi-time-js
 
 Thank you for contributing to the official TypeScript reference implementation of Umi‑Time.  
 This repository contains the core library for solar geometry, formatting, parsing, and time calculations.

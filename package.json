@@ -1,6 +1,6 @@
 {
   "name": "umi-time",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Umi‑Time: a JavaScript library implementing the Umi‑Time standard — a locally aware presentation of UTC — including umi conversion, formatting, and solar‑geometry helpers.",
   "author": "Daniel Brannon <contact@umitime.com> and Umi-Time contributors",
   "bugs": {
