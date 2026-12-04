@@ -216,16 +216,16 @@ export class UmiTime {
 
     // Fractional seconds
     const fractional = this.millisecond / 1000;
-    let frac = fractional.toFixed(3).slice(1); // "XYZ"
+    const rawFrac = fractional.toFixed(3).slice(1); // ".XYZ"
 
-    // Trim any trailing zeros in the fractional part
-    frac = frac.replace(/0+$/, ""); // remove trailing zeros
-    if (frac === ".") {
-      frac = "";
-    }
-    out = out.replace(/SSS/g, frac);
-    out = out.replace(/SS/g, frac.slice(0, 3));
-    out = out.replace(/S/g, frac.slice(0, 2));
+    const formatFrac = (length: number): string => {
+      const trimmed = rawFrac.slice(0, length).replace(/0+$/, "");
+      return trimmed === "." ? "" : trimmed;
+    };
+
+    out = out.replace(/SSS/g, formatFrac(4));
+    out = out.replace(/SS/g, formatFrac(3));
+    out = out.replace(/S/g, formatFrac(2));
 
     // Umi symbol
     out = out.replace(/o/g, "ᵘ");
