@@ -23,11 +23,13 @@ Build the library:
 npm run build
 ```
 
-Run tests:
+Use `npm test` for interactive development. For a single validation pass:
 
-```bash
-npm test
-```
+- `npm run test:run` runs Vitest once and exits, as in CI.
+- `npm run test:coverage` runs the suite once with V8 coverage. Open
+  `coverage/index.html` to inspect uncovered lines.
+- `npm run typecheck` checks the project with TypeScript without writing
+  build files. Run it after changing types or public signatures.
 
 Run linter checks:
 

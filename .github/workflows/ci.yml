@@ -25,4 +25,4 @@ jobs:
         run: npm run build
 
       - name: Run tests for the library
-        run: npm test
+        run: npm run test:run
