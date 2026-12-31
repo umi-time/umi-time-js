@@ -61,6 +61,20 @@ console.log(umi.umi);     // UTᵘ degrees (0–359)
 console.log(umi.second);  // UTᵘ seconds (0–239)
 ```
 
+### Local segments
+
+The segment helpers use UTC time including milliseconds, add longitude
+(east positive), and wrap at 360 umi. Each segment includes its start and
+excludes its end. The UTC fields stay unchanged.
+
+```ts
+const local = new UmiTime(new Date("2026-09-25T02:51:00Z")).withLongitude(2.5);
+// 42.75 UTC umi + 2.5° = 45.25 local umi
+local.umi;                   // 42
+local.segmentIndex(24);      // 3 (zero-based, 15 umi per segment)
+local.segmentRefinement(24); // 0.25 umi from the start of segment 3
+```
+
 ### Formatting
 
 ```ts

@@ -14,6 +14,34 @@ import { getEquationOfTime } from "./solar/core/equationOfTime";
 import { getSolarPosition } from "./solar/core/solarPosition";
 import { getSunriseUT, getSunsetUT, UTToDate } from "./solar/core/solarEvents";
 
+function localSegment(utc: Date, longitude: number, total: number) {
+  // Scale milliseconds by the segment count. Each segment then spans
+  // exactly msPerDay units, even when 360 / total is a recurring decimal.
+  const msPerUmi = 240_000;
+  const msPerDay = 360 * msPerUmi;
+  const unitsPerUmi = msPerUmi * total;
+  const utcUnits = (utc.getTime() % msPerDay) * total;
+
+  // Keep the fractional part separate so a tiny longitude shift survives
+  // addition to a much larger UTC time. Exact boundaries round-trip to zero.
+  if (Math.abs(longitude) * unitsPerUmi > Number.MAX_SAFE_INTEGER) {
+    longitude %= 360;
+  }
+  const shift = Math.round(longitude * unitsPerUmi);
+  const residual = longitude - shift / unitsPerUmi;
+  const local = utcUnits + (shift % (360 * unitsPerUmi));
+  let index = Math.floor(local / msPerDay);
+  let refinement = (local - index * msPerDay) / unitsPerUmi + residual;
+  if (refinement < 0) {
+    index--;
+    const width = 360 / total;
+    // Even if addition rounds up, the previous segment excludes its end.
+    refinement = Math.min(width + refinement, width * (1 - Number.EPSILON / 2));
+  }
+
+  return { index: ((index % total) + total) % total, refinement };
+}
+
 /**
  * Represents a moment in Umi-Time.
  *
@@ -138,29 +166,23 @@ export class UmiTime {
 
   /**
    * Calculates which segment of a circular partition contains
-   * the current local solar time.
+   * the UTC time (including milliseconds) shifted by longitude.
    *
    * @param total - Number of equal segments.
    * @returns Zero-based segment index.
    */
   segmentIndex(total: number): number {
-    const width = 360 / total;
-    const localSolarTime = this.umi + this.longitude.value;
-    return Math.floor((((localSolarTime % 360) + 360) % 360) / width);
+    return localSegment(this.utc, this.longitude.value, total).index;
   }
 
   /**
-   * Calculates the offset within the current segment.
+   * Calculates the fractional offset within the same longitude-adjusted segment.
    *
    * @param total - Number of equal segments.
    * @returns Distance from the start of the segment in degrees.
    */
   segmentRefinement(total: number): number {
-    const width = 360 / total;
-    const index = this.segmentIndex(total);
-    const localSolarTime = this.umi + this.longitude.value;
-    const offset = (((localSolarTime % 360) + 360) % 360) - index * width;
-    return offset;
+    return localSegment(this.utc, this.longitude.value, total).refinement;
   }
 
   // ---------------------------------------------------------------------------
