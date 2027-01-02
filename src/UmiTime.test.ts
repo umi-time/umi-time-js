@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { UmiTime } from "./UmiTime";
+import { ParseError } from "./core/utils/errors";
 import {
   UMI_COMPACT,
   UMI_COMPACT_BARE,
@@ -166,6 +167,79 @@ describe("UmiTime (strict spec)", () => {
     UMI_EXTENDED,
     UMI_EXTENDED_BARE,
   ];
+
+  test.each([
+    "2026-02-31U235:198",
+    "2026-13-01U235198",
+    "2026-04-31U235:198",
+    "2026-00-10U235198",
+    "2026-01-00U235198",
+    "1900-02-29U235:198",
+    "20250229U235198",
+    "2026-0824U235198",
+  ])("rejects a malformed calendar date in %s", (input) => {
+    expect(() => UmiTime.parse(input)).toThrow(ParseError);
+  });
+
+  test.each([
+    ["2000-02-29U235:198", "2000-02-29"],
+    ["20240229U235198", "2024-02-29"],
+    ["0004-02-29U235:198", "0004-02-29"],
+  ])("preserves the calendar date in %s", (input, date) => {
+    expect(UmiTime.parse(input).utc.toISOString()).toBe(`${date}T15:43:18.000Z`);
+  });
+
+  test.each([
+    "U235:",
+    "U235:198P",
+    "U235198P3junk",
+    "U235:198P3+7?",
+    "U235:198P3+1+2",
+    "U235:198P3S1/2",
+    "U235:198S3/",
+    "U235198S3/8?+12",
+    "2026-08-24U235198S3/8+12Z",
+    "U235:198+",
+    "U235:198-045junk",
+    "U235:198+02",
+    "U235198+x+123",
+    "U235198+012-045",
+    "U235198+181",
+    "U235198P24",
+    "U235198P3+15",
+    "U235198S3/8+45",
+    "U235198S01/8",
+    "U235198S8/8",
+  ])("requires a complete time and suffix in %s", (input) => {
+    expect(() => UmiTime.parse(input)).toThrow(ParseError);
+  });
+
+  test.each(["+012", "-180", "P23+14", "S3/8+12", "S3/7", "S0/1"])(
+    "preserves the time fields with suffix %s",
+    (suffix) => {
+      const parsed = UmiTime.parse(`  U235:198.25${suffix}  `);
+      expect(parsed.utc.toISOString()).toBe("1970-01-01T15:43:18.250Z");
+    },
+  );
+
+  test("treats phase and refinement zero as explicit suffix values", () => {
+    expect(UmiTime.parse("U000:000P0").longitude.uncertainty).toBe(7.5);
+    expect(UmiTime.parse("U000:000P0+0").longitude.uncertainty).toBe(0.5);
+    expect(UmiTime.parse("U000:000S3/8+0").longitude.uncertainty).toBe(0.5);
+  });
+
+  test("bounds a refinement by a segment narrower than one umi", () => {
+    const { longitude } = UmiTime.parse("U000:000S0/1000+0");
+    expect(longitude.value).toBeCloseTo(0.18, 12);
+    expect(longitude.uncertainty).toBeCloseTo(0.18, 12);
+  });
+
+  test("ends the final refinement at the fractional segment boundary", () => {
+    const { value, uncertainty } = UmiTime.parse("U180:000S3/7+51").longitude;
+    expect(180 + value - uncertainty).toBeCloseTo(1080 / 7 + 51, 12);
+    expect(180 + value + uncertainty).toBeCloseTo(1440 / 7, 12);
+    expect(() => UmiTime.parse("U180:000S3/7+52")).toThrow(ParseError);
+  });
 
   test("round‑trips date-bearing canonical formats (full UTC)", () => {
     for (const fmt of DATE_FORMATS) {

@@ -30,17 +30,10 @@ export function UTToDate(date: Date, umi: number): Date {
   const preciseSeconds = UTToSeconds(umi);
   const seconds = Math.floor(preciseSeconds);
   const milliseconds = Math.round((preciseSeconds - seconds) * 1000);
-  return new Date(
-    Date.UTC(
-      date.getUTCFullYear(),
-      date.getUTCMonth(),
-      date.getUTCDate(),
-      0,
-      0,
-      seconds,
-      milliseconds,
-    ),
-  );
+  // Keep the reference date's full year, including years 0000 through 0099.
+  const result = new Date(date.getTime());
+  result.setUTCHours(0, 0, seconds, milliseconds);
+  return result;
 }
 
 /**

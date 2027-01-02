@@ -412,178 +412,78 @@ export class UmiTime {
     // -------------------------------------------------------
     // Extract date prefix
     // -------------------------------------------------------
-    const DATE_RE = /^\d{4}-\d{2}-\d{2}/;
-    let date: { year: number; month?: number; day?: number } | undefined;
-
-    const dateMatch = str.match(DATE_RE);
+    // Time-only values use the epoch. Both YYYYMMDD and YYYY-MM-DD require U.
+    const baseDate = new Date(0);
+    const dateMatch = str.match(/^(\d{4})(-?)(\d{2})\2(\d{2})U/);
     if (dateMatch) {
-      const [year, month, day] = dateMatch[0].split("-").map(Number);
-      date = { year, month, day };
-      str = str.slice(dateMatch[0].length);
-
-      // Since we have extracted a date prefix, the remaining string should start with the Umi-Time portion
-      // Ensure the remaining string starts with 'U'
-      if (!str.startsWith("U")) {
-        throw new ParseError(
-          `Expected Umi-Time portion after date in "${input}"`,
-        );
+      const year = Number(dateMatch[1]);
+      const month = Number(dateMatch[3]) - 1;
+      const day = Number(dateMatch[4]);
+      // Date.UTC maps years 00–99 into the 1900s. Set the full year directly,
+      // then reject any month or day that JavaScript rolled into another date.
+      baseDate.setUTCFullYear(year, month, day);
+      if (
+        baseDate.getUTCFullYear() !== year ||
+        baseDate.getUTCMonth() !== month ||
+        baseDate.getUTCDate() !== day
+      ) {
+        throw new ParseError(`Invalid calendar date in "${input}"`);
       }
-    }
-
-    // Remove the 'U' prefix from the Umi-Time portion if it is present
-    if (str.startsWith("U")) {
+      str = str.slice(dateMatch[0].length);
+    } else if (str.startsWith("U")) {
       str = str.slice(1);
     }
 
-    let second: number = 0;
-    let fractionalSecond: number = 0;
-    let fractionalLength: number = 0;
+    // Keep the documented U123 shorthand. A colon or fraction requires seconds.
+    const time = str.match(/^(\d{3})(?::?(\d{3})(\.\d+)?)?/);
+    if (!time) {
+      throw new ParseError(`Expected Umi-Time umi portion in "${input}"`);
+    }
+    const umi = Number(time[1]);
+    const second = Number(time[2] ?? 0);
+    const fractionalSecond = Number(time[3] ?? 0);
+    UmiTime.validateUmiTime(umi, second, input);
+    str = str.slice(time[0].length);
+
     let explicitLongitude: number | undefined;
-    let maxRefinement: number = 0;
     let segment: { index: number; total: number } | undefined;
     let phase: number | undefined;
     let refinement: number | undefined;
 
-    // The next three digits represent the Umi-Time umi portion (UUU)
-    const UMI_RE = /^(\d{3})/;
-    const umiMatch = str.match(UMI_RE);
-    if (!umiMatch) {
-      throw new ParseError(`Expected Umi-Time umi portion in "${input}"`);
-    }
-    const umi = Number(umiMatch[1]);
-    str = str.slice(umiMatch[0].length);
-
-    // Remove the optional ':' if present (for extended format)
-    if (str.startsWith(":")) {
-      str = str.slice(1);
-    }
-
-    // The next three digits (if present) represent the Umi-Time second portion (SSS)
-    const SECOND_RE = /^(\d{3})/;
-    const secondMatch = str.match(SECOND_RE);
-    if (secondMatch) {
-      second = Number(secondMatch[1]);
-      str = str.slice(secondMatch[0].length);
-    }
-
-    // Perform validation of the basic Umi-Time components (umi and second)
-    UmiTime.validateUmiTime(umi, second, str);
-
-    // There may be a fractional part following the second portion
-    const FRAC_RE = /^\.(\d+)/;
-    const fracMatch = str.match(FRAC_RE);
-    if (fracMatch) {
-      fractionalSecond = Number(fracMatch[1]);
-      fractionalLength = fracMatch[1].length;
-      str = str.slice(fracMatch[0].length);
-    }
-
-    // The next character will determine which type of suffix is present (if any)
-    if (str.length > 0) {
-      const nextChar = str.charAt(0);
-      const SEG_RE = /S(\d+\/\d+)/;
-      const PHASE_RE = /P(\d+)/;
-      const LON_RE = /([+-]\d{1,3})$/;
-
-      switch (nextChar) {
-        case "-":
-        case "+":
-          {
-            // -------------------------------------------------------
-            // Extract longitude suffix (+123 or -045)
-            // -------------------------------------------------------
-
-            const lonMatch = str.match(LON_RE);
-            if (lonMatch) {
-              explicitLongitude = Number(lonMatch[1]);
-            }
-          }
-          break;
-
-        case "P":
-          {
-            // -------------------------------------------------------
-            // Extract day phase suffix
-            // -------------------------------------------------------
-            const phaseMatch = str.match(PHASE_RE);
-            if (phaseMatch) {
-              phase = Number(phaseMatch[1]);
-              if (phase < 0 || phase > 23) {
-                throw new ParseError(
-                  `Invalid day phase "${phase}" in "${input}"`,
-                );
-              }
-              maxRefinement = 15;
-              str = str.slice(phaseMatch[0].length);
-            }
-          }
-          break;
-
-        case "S":
-          {
-            // -------------------------------------------------------
-            // Extract segment suffix
-            // -------------------------------------------------------
-            const segMatch = str.match(SEG_RE);
-            if (segMatch) {
-              const [indexStr, totalStr] = segMatch[1].split("/");
-              segment = { index: Number(indexStr), total: Number(totalStr) };
-              if (segment.index < 0 || segment.index >= segment.total) {
-                throw new ParseError(
-                  `Invalid segment "${segment.index}/${segment.total}" in "${input}"`,
-                );
-              }
-              if (segment.total < 2 || 360 % segment.total !== 0) {
-                throw new ParseError(
-                  `Invalid segment total "${segment.total}" in "${input}"`,
-                );
-              }
-              maxRefinement = 360 / segment.total;
-              str = str.slice(segMatch[0].length);
-            }
-          }
-          break;
-
-        default:
-          // No recognized suffix
-          throw new ParseError(
-            `Unrecognized suffix "${nextChar}" in "${input}"`,
-          );
+    // Consume exactly one suffix. Only phases and segments allow refinements,
+    // including the zero-padded offsets emitted by format().
+    if (str) {
+      const phaseMatch = str.match(/^P([0-9]|1[0-9]|2[0-3])(?:\+(\d{1,3}))?$/);
+      const segmentMatch = str.match(/^S(0|[1-9]\d*)\/([1-9]\d*)(?:\+(\d{1,3}))?$/);
+      if (/^[+-]\d{3}$/.test(str)) {
+        explicitLongitude = Number(str);
+        if (Math.abs(explicitLongitude) > 180) {
+          throw new ParseError(`Invalid longitude in "${input}"`);
+        }
+      } else if (phaseMatch) {
+        phase = Number(phaseMatch[1]);
+      } else if (segmentMatch) {
+        const index = Number(segmentMatch[1]);
+        const total = Number(segmentMatch[2]);
+        if (!Number.isSafeInteger(total) || index >= total) {
+          throw new ParseError(`Invalid segment in "${input}"`);
+        }
+        segment = { index, total };
+      } else {
+        throw new ParseError(`Invalid suffix "${str}" in "${input}"`);
       }
 
-      if (str.length > 0 && maxRefinement > 0) {
-        // -------------------------------------------------------
-        // Extract refinement suffix (+12)
-        // -------------------------------------------------------
-        const REF_RE = /\+(\d{1,3})$/;
-        const refMatch = str.match(REF_RE);
-        if (refMatch) {
-          refinement = Number(refMatch[1]);
-          if (refinement >= maxRefinement) {
-            throw new ParseError(
-              `Invalid refinement "${refinement}" in "${input}"`,
-            );
-          }
+      const offset = phaseMatch?.[2] ?? segmentMatch?.[3];
+      if (offset !== undefined) {
+        refinement = Number(offset);
+        if (refinement >= (segment ? 360 / segment.total : 15)) {
+          throw new ParseError(`Invalid refinement in "${input}"`);
         }
       }
     }
 
-    // -------------------------------------------------------
-    // Build UTC date using solarEvents helpers
-    // -------------------------------------------------------
-
-    // Determine the date to anchor UTᵘ to
-    const baseYear = date?.year ?? 1970;
-    const baseMonth = date?.month ?? 1;
-    const baseDay = date?.day ?? 1;
-
-    const baseDate = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay));
-
     // Use the solarEvents helper to convert UTᵘ → UTC timestamp
-    let preciseUmi = umi + second / 240;
-    if (fractionalLength > 0) {
-      preciseUmi += fractionalSecond / (240 * Math.pow(10, fractionalLength));
-    }
+    const preciseUmi = umi + (second + fractionalSecond) / 240;
     const utcDate = UTToDate(baseDate, preciseUmi);
 
     // -------------------------------------------------------
@@ -601,17 +501,16 @@ export class UmiTime {
 
       if (segment) {
         const { index, total } = segment;
-        const segmentWidth = 360 / total;
-        if (refinement) {
-          width = 1;
-          midpoint = index * segmentWidth + refinement + width / 2;
-        } else {
-          width = segmentWidth;
-          midpoint = index * width + width / 2;
-        }
-      } else if (phase) {
+        const start = (index * 360) / total;
+        const end = ((index + 1) * 360) / total;
+        const lower = start + (refinement ?? 0);
+        // The final refinement can cover only a fraction of one umi.
+        const upper = refinement === undefined ? end : Math.min(lower + 1, end);
+        width = upper - lower;
+        midpoint = lower + width / 2;
+      } else if (phase !== undefined) {
         const phaseWidth = 15;
-        if (refinement) {
+        if (refinement !== undefined) {
           width = 1;
           midpoint = phase * phaseWidth + refinement + width / 2;
         } else {
