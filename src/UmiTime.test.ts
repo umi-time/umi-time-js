@@ -272,7 +272,7 @@ describe("UmiTime (strict spec)", () => {
     const FIXED_UTC2 = new Date(Date.UTC(2026, 8, 8, 12, 0, 0));
     const base = new UmiTime(FIXED_UTC2);
 
-    test("uses fractional UTC umi for both segment helpers (#16)", () => {
+    test("uses fractional umi for both segment helpers (#16)", () => {
       const utc = new Date("2026-09-25T02:51:00Z");
       const value = new UmiTime(utc, undefined, { value: 2.5, uncertainty: 0 });
 
@@ -285,16 +285,16 @@ describe("UmiTime (strict spec)", () => {
 
     const oneMs = 1 / 240_000;
     test.each([
-      // 32.452 UTC umi - 17.452 degrees is exactly the start of segment 1.
+      // (32.452 umi as degrees) - 17.452° = 15°, exactly the start of segment 1.
       ["02:09:48.479", -17.452, 0, 15 - oneMs],
       ["02:09:48.480", -17.452, 1, 0],
       ["02:09:48.481", -17.452, 1, oneMs],
-      // Cross local midnight in both directions.
+      // Cross Umi-Midnight in both directions.
       ["00:01:04.799", -0.27, 23, 15 - oneMs],
       ["00:01:04.800", -0.27, 0, 0],
       ["23:50:00.000", 2.5, 0, 0],
       ["23:50:00.001", 2.5, 0, oneMs],
-      // Longitude can shift the local time by less than a millisecond.
+      // Even tiny longitude adjustments can change the segment at a boundary.
       ["01:00:00.000", -0.000001, 0, 14.999999],
       ["01:00:00.000", 0.000001, 1, 0.000001],
       // These shifts are smaller than the spacing of numbers near 180 or 15.
