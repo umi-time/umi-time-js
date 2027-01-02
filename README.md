@@ -61,6 +61,23 @@ console.log(umi.umi);     // UTᵘ degrees (0–359)
 console.log(umi.second);  // UTᵘ seconds (0–239)
 ```
 
+### Local segments
+
+Local segments divide the day into equal portions adjusted for the observer's
+longitude. Using the full precision of the underlying UTC time, `segmentIndex()`
+identifies the current segment and `segmentRefinement()` measures the angular
+distance from its start. Each segment includes its start and excludes its end.
+The universal umi value and UTC fields stay unchanged.
+
+```ts
+const umi = new UmiTime(new Date("2026-09-25T02:51:00Z")).withLongitude(2.5);
+// 42.75 umi corresponds to 42.75°. At 2.5° east, the angular day position
+// is 42.75° + 2.5° = 45.25° (normalized to 0° ≤ position < 360°).
+umi.umi;                   // 42
+umi.segmentIndex(24);      // 3 (zero-based, 15° per segment)
+umi.segmentRefinement(24); // 0.25° from the start of segment 3
+```
+
 ### Formatting
 
 ```ts

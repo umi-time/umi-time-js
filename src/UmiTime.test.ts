@@ -346,6 +346,58 @@ describe("UmiTime (strict spec)", () => {
     const FIXED_UTC2 = new Date(Date.UTC(2026, 8, 8, 12, 0, 0));
     const base = new UmiTime(FIXED_UTC2);
 
+    test("uses fractional umi for both segment helpers (#16)", () => {
+      const utc = new Date("2026-09-25T02:51:00Z");
+      const value = new UmiTime(utc, undefined, { value: 2.5, uncertainty: 0 });
+
+      expect(value.segmentIndex(24)).toBe(3);
+      expect(value.segmentRefinement(24)).toBe(0.25);
+      expect(value.format("G24+")).toBe("S3/24+00");
+      expect(value.umi).toBe(42);
+      expect(value.second).toBe(180);
+    });
+
+    const oneMs = 1 / 240_000;
+    test.each([
+      // (32.452 umi as degrees) - 17.452° = 15°, exactly the start of segment 1.
+      ["02:09:48.479", -17.452, 0, 15 - oneMs],
+      ["02:09:48.480", -17.452, 1, 0],
+      ["02:09:48.481", -17.452, 1, oneMs],
+      // Cross Umi-Midnight in both directions.
+      ["00:01:04.799", -0.27, 23, 15 - oneMs],
+      ["00:01:04.800", -0.27, 0, 0],
+      ["23:50:00.000", 2.5, 0, 0],
+      ["23:50:00.001", 2.5, 0, oneMs],
+      // Even tiny longitude adjustments can change the segment at a boundary.
+      ["01:00:00.000", -0.000001, 0, 14.999999],
+      ["01:00:00.000", 0.000001, 1, 0.000001],
+      // These shifts are smaller than the spacing of numbers near 180 or 15.
+      ["12:00:00.000", -1e-14, 11, 15 - 1e-14],
+      ["00:00:00.000", -1e-16, 23, 14.999999999999998],
+    ] as const)("locates %s UTC at %d degrees", (time, longitude, index, offset) => {
+      const utc = new Date(`2026-09-25T${time}Z`);
+      const value = new UmiTime(utc).withLongitude(longitude);
+      const refinement = value.segmentRefinement(24);
+
+      expect(value.segmentIndex(24)).toBe(index);
+      expect(refinement).toBeGreaterThanOrEqual(0);
+      expect(refinement).toBeLessThan(15);
+      expect(refinement).toBeCloseTo(offset, 12);
+    });
+
+    test("keeps an exact boundary when the segment width is fractional", () => {
+      const value = new UmiTime(new Date("2026-09-25T12:28:48Z"));
+      // 187.2 umi is exactly 13/25 of a day.
+      expect(value.segmentIndex(25)).toBe(13);
+      expect(value.segmentRefinement(25)).toBe(0);
+    });
+
+    test("recognizes a segment boundary at a fractional longitude", () => {
+      const value = new UmiTime(new Date(0)).withLongitude((3 * 360) / 7);
+      expect(value.segmentIndex(7)).toBe(3);
+      expect(value.segmentRefinement(7)).toBe(0);
+    });
+
     test("segmentIndex() computes correct segment for known longitude", () => {
       const umi = base.withLongitude(105, 0);
       const width = 360 / 24;
