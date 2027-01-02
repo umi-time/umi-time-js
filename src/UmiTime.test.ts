@@ -43,6 +43,28 @@ describe("UmiTime (strict spec)", () => {
   });
 
   // ---------------------------------------------------------------------------
+  // UTC date and millisecond getters
+  // ---------------------------------------------------------------------------
+
+  test.each([
+    ["2025-12-31T23:59:59.999Z", 2025, 12, 31, 999],
+    ["2026-01-01T00:00:00.000Z", 2026, 1, 1, 0],
+    ["2028-02-28T23:59:59.999Z", 2028, 2, 28, 999],
+    ["2028-02-29T00:00:00.000Z", 2028, 2, 29, 0],
+    ["2028-02-29T23:59:59.999Z", 2028, 2, 29, 999],
+    ["2028-03-01T00:00:00.000Z", 2028, 3, 1, 0],
+  ])(
+    "exposes the UTC calendar date and millisecond for %s",
+    (timestamp, year, month, day, millisecond) => {
+      const time = new UmiTime(new Date(timestamp));
+      expect(time.year).toBe(year);
+      expect(time.month).toBe(month);
+      expect(time.day).toBe(day);
+      expect(time.millisecond).toBe(millisecond);
+    },
+  );
+
+  // ---------------------------------------------------------------------------
   // Raw UT parsing (strict spec)
   // ---------------------------------------------------------------------------
 
